@@ -40,6 +40,7 @@ static unsigned pad_pressed(void) {
     if (d.buttons & ORBIS_PAD_BUTTON_CIRCLE) b |= BTN_CIRCLE;
     if (d.buttons & ORBIS_PAD_BUTTON_L1) b |= BTN_L1;
     if (d.buttons & ORBIS_PAD_BUTTON_R1) b |= BTN_R1;
+    if (d.buttons & ORBIS_PAD_BUTTON_TRIANGLE) b |= BTN_TRIANGLE;
     unsigned edge = b & ~s_prev;
     s_prev = b;
     return edge;

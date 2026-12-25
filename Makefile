@@ -1,6 +1,6 @@
 # Fournaise - builds one .pkg per console model: make MODEL=fat|slim|pro  (or: make all3)
 MODEL      ?= fat
-VERSION    := 1.00
+VERSION    := 1.01
 TOOLCHAIN  := $(OO_PS4_TOOLCHAIN)
 BIN        := $(TOOLCHAIN)/bin/linux
 
@@ -23,7 +23,7 @@ CONTENT_ID := IV0000-$(TITLE_ID)_00-FOURNAISE$(LABEL)$(word $(NUM),0000 000 0000
 OUT        := build/$(MODEL)
 STAGE      := $(OUT)/pkgroot
 LIBS       := -lc -lkernel -lc++ -lSceVideoOut -lScePad -lSceUserService -lSceSysmodule -lSceSystemService -lScePigletv2VSH -lScePrecompiledShaders
-SRCS       := src/main.cpp src/app.cpp src/canvas.cpp src/stress.cpp src/report.cpp src/gfx.cpp src/swvideo.cpp src/platform_ps4.cpp
+SRCS       := src/main.cpp src/app.cpp src/lang.cpp src/canvas.cpp src/stress.cpp src/report.cpp src/gfx.cpp src/swvideo.cpp src/platform_ps4.cpp
 OBJS       := $(patsubst src/%.cpp,$(OUT)/%.o,$(SRCS))
 CXXFLAGS   := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -O2 -Wall -Wextra -Wno-misleading-indentation \
               -fno-exceptions -fno-rtti -D_BSD_SOURCE $(DEF) -isysroot $(TOOLCHAIN) -isystem $(TOOLCHAIN)/include -isystem $(TOOLCHAIN)/include/c++/v1
@@ -76,7 +76,7 @@ all3:
 	$(MAKE) pkg MODEL=pro
 
 test:
-	clang++ -O2 -std=c++17 -pthread -Wall -Wextra -Wno-misleading-indentation -DMODEL_SLIM src/app.cpp src/canvas.cpp src/stress.cpp src/report.cpp host/platform_host.cpp host/test_host.cpp -o build/test_host
+	clang++ -O2 -std=c++17 -pthread -Wall -Wextra -Wno-misleading-indentation -DMODEL_SLIM src/app.cpp src/lang.cpp src/canvas.cpp src/stress.cpp src/report.cpp host/platform_host.cpp host/test_host.cpp -o build/test_host
 	build/test_host
 
 clean:

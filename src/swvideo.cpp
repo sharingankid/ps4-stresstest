@@ -73,7 +73,7 @@ void bootlog(const char *fmt, ...) {
             char p[128];
             snprintf(p, sizeof(p), "%s/fournaise", dirs[i]);
             mkdir(p, 0777);
-            snprintf(p, sizeof(p), "%s/fournaise/demarrage.log", dirs[i]);
+            snprintf(p, sizeof(p), "%s/fournaise/boot.log", dirs[i]);
             s_log = fopen(p, "w");
         }
     }

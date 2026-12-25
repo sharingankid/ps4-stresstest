@@ -10,3 +10,5 @@ int plat_soc_temp(int *c) { *c = g_fake_temp - 4; return 0; }
 int plat_is_pro(void) { return 0; }
 int plat_cpu_freq_mhz(void) { return 1600; }
 void plat_fw_string(char *o, size_t n) { snprintf(o, n, "PC"); }
+int g_fake_lang = 0;
+int plat_system_lang(void) { return g_fake_lang; }

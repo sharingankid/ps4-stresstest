@@ -19,7 +19,7 @@ int report_open(const char *const *dirs, const char *model) {
         char dir[200];
         snprintf(dir, sizeof(dir), "%s/fournaise", dirs[i]);
         mkdir(dir, 0777);
-        snprintf(g_path, sizeof(g_path), "%s/rapport_%s_%04d%02d%02d_%02d%02d%02d.txt", dir, model,
+        snprintf(g_path, sizeof(g_path), "%s/fournaise_%s_%04d%02d%02d_%02d%02d%02d.txt", dir, model,
                  tmv.tm_year + 1900, tmv.tm_mon + 1, tmv.tm_mday, tmv.tm_hour, tmv.tm_min, tmv.tm_sec);
         g_f = fopen(g_path, "w");
         if (g_f) return 1;

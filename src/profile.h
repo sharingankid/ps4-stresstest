@@ -16,7 +16,7 @@
 #define RAM_TARGET_MB 1024
 #define GPU_START_LAYERS 48
 #endif
-#define APP_VERSION "1.00"
+#define APP_VERSION "1.01"
 // Default automatic stop threshold. Conservative starting value, meant to be
 // calibrated on a known-good console of the same model.
 #define DEFAULT_LIMIT_C 85

@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 extern int g_fake_temp;
+extern int g_fake_lang;
 static int fails = 0;
 #define CHECK(c, msg) do { if (!(c)) { printf("FAIL: %s\n", msg); fails++; } else printf("ok:   %s\n", msg); } while (0)
 static void dump(const char *name) {
@@ -61,6 +62,22 @@ int main(void) {
     ticks(&in, &out, BTN_DOWN, 0, 0); ticks(&in, &out, BTN_CROSS, 2, 1100000);
     ticks(&in, &out, BTN_CIRCLE, 0, 0); dump("build/screen_abort.ppm");
     CHECK(out.gpu_load == 0 && cpu_threads_running() == 0, "manual stop ends the CPU threads");
+    // --- Every screen in the three languages
+    static const char *codes[3] = {"en", "fr", "es"};
+    for (int l = 0; l < 3; l++) {
+        char name[64];
+        g_fake_lang = l; g_fake_temp = 63;
+        app_init(dirs); ticks(&in, &out, 0, 1, 1100000);
+        snprintf(name, sizeof(name), "build/l_%s_menu.ppm", codes[l]); dump(name);
+        ticks(&in, &out, BTN_CROSS, 2, 1100000);
+        snprintf(name, sizeof(name), "build/l_%s_run.ppm", codes[l]); dump(name);
+        ticks(&in, &out, BTN_CIRCLE, 0, 0);
+        snprintf(name, sizeof(name), "build/l_%s_result.ppm", codes[l]); dump(name);
+        ticks(&in, &out, BTN_CROSS, 0, 0);
+    }
+    g_fake_lang = 0; app_init(dirs);
+    ticks(&in, &out, BTN_TRIANGLE, 0, 0); dump("build/l_cycle1.ppm");
+    CHECK(out.redraw == 1, "Triangle switches the language and redraws");
     printf("%s (%d failure%s)\n", fails ? "TESTS FAILED" : "ALL TESTS PASSED", fails, fails == 1 ? "" : "s");
     return fails != 0;
 }
