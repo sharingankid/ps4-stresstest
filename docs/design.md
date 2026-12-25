@@ -1,4 +1,4 @@
-# Fournaise — notes de conception
+# Fournaise : notes de conception
 
 **But.** Faire chauffer une PS4 (fat, Slim, Pro) capable de lancer des homebrews après une
 réparation (pâte thermique, ventilateur, nettoyage) et dire si elle tient : pas d'erreur

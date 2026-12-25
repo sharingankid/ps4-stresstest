@@ -1,6 +1,6 @@
 [English](README.md) · [Français](README.fr.md) · **Español**
 
-# Fournaise — prueba de estrés para PS4 (fat, Slim, Pro)
+# Fournaise: prueba de estrés para PS4 (fat, Slim, Pro)
 
 Homebrew original para comprobar que una PS4 aguanta la carga después de una reparación
 (pasta térmica, ventilador, limpieza). Hace trabajar a la vez el procesador, el chip
