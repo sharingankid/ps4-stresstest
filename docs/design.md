@@ -8,9 +8,9 @@
 
 ---
 
+<a id="english"></a>
 <details open>
 <summary><b>🇬🇧 English</b></summary>
-<a id="english"></a>
 
 **Goal.** Heat up a PS4 (fat, Slim, Pro) that can run homebrew, after a repair (thermal
 paste, fan, cleaning), and tell whether it holds: no compute error, no memory error,
@@ -92,9 +92,9 @@ powers off. Default limit 85 °C, to be calibrated on a healthy console.
 
 </details>
 
-<details>
-<summary><b>🇫🇷 Français</b></summary>
 <a id="francais"></a>
+<details open>
+<summary><b>🇫🇷 Français</b></summary>
 
 **But.** Faire chauffer une PS4 (fat, Slim, Pro) capable de lancer des homebrews après une
 réparation (pâte thermique, ventilateur, nettoyage) et dire si elle tient : pas d'erreur
@@ -180,9 +180,9 @@ console se coupe. Seuil par défaut 85 °C, à étalonner sur une console saine.
 
 </details>
 
-<details>
-<summary><b>🇪🇸 Español</b></summary>
 <a id="espanol"></a>
+<details open>
+<summary><b>🇪🇸 Español</b></summary>
 
 **Objetivo.** Calentar una PS4 (fat, Slim, Pro) capaz de ejecutar homebrew, tras una
 reparación (pasta térmica, ventilador, limpieza), y decir si aguanta: sin error de cálculo,

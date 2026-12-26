@@ -16,9 +16,9 @@
 
 ---
 
+<a id="english"></a>
 <details open>
 <summary><b>🇬🇧 English</b></summary>
-<a id="english"></a>
 
 An original homebrew that checks whether a PS4 holds up under load after a repair
 (thermal paste, fan, cleaning). It loads the processor, the graphics chip and the memory
@@ -190,9 +190,9 @@ are trademarks of their owner. It contains no Sony code or files and only runs a
 
 </details>
 
-<details>
-<summary><b>🇫🇷 Français</b></summary>
 <a id="francais"></a>
+<details open>
+<summary><b>🇫🇷 Français</b></summary>
 
 Homebrew original pour vérifier qu'une PS4 tient la charge après une réparation
 (pâte thermique, ventilateur, nettoyage). Il fait travailler le processeur, la puce
@@ -367,9 +367,9 @@ sert qu'à lancer un test de charge.
 
 </details>
 
-<details>
-<summary><b>🇪🇸 Español</b></summary>
 <a id="espanol"></a>
+<details open>
+<summary><b>🇪🇸 Español</b></summary>
 
 Homebrew original para comprobar que una PS4 aguanta la carga después de una reparación
 (pasta térmica, ventilador, limpieza). Hace trabajar el procesador, el chip gráfico y la
