@@ -4,14 +4,17 @@
 
 An original homebrew that checks whether a PS4 holds up under load after a repair
 (thermal paste, fan, cleaning). It loads the processor, the graphics chip and the memory
-at the same time, watches the temperature, and tells you at the end whether the console
-held.
+at the same time, checks every result, watches the temperature, and tells you at the end
+whether the console held.
 
 ![Test screen](docs/preview-test.png)
 
-> **Project status: tested on a PS4 Slim.** The fat and Pro packages have not been run on a
-> real console yet. The pictures on this page come from a software render on a PC, not from
-> a PS4 capture. Reports from the other models are welcome (issues).
+> **Project status: version 1.02 is not confirmed on a console yet.** Version 1.01 was run on
+> a PS4 Slim: the interface worked, but the test screen froze and the graphics load did not
+> start. Version 1.02 fixes both. It passes its PC tests and runs from start to finish, with
+> reduced loads, in the shadPS4 emulator. That cannot confirm the console's own graphics driver
+> or its temperature sensors. The pictures on this page are drawn on a PC with sample values.
+> Reports from any model are welcome (issues).
 
 ## Download
 
@@ -23,11 +26,12 @@ One package per model, in [`dist/`](dist):
 | PS4 Slim | `stresstest-slim.pkg` | FRNS00002 |
 | PS4 Pro | `stresstest-pro.pkg` | FRNS00003 |
 
-All three share the same code. What changes: the ID, the title, the starting graphics load
-and the size of the memory block under test (1.5 GB on Pro, 1 GB otherwise).
+All three share the same code and adapt to the console by themselves. What changes: the ID,
+the title and the model shown on screen. A warning appears when a Pro package runs on another
+model, or the reverse.
 
 You need a console that can run homebrew. On a console with stock firmware the package
-will not install.
+will not install. If an older version is installed, delete it first.
 
 ## Languages
 
@@ -43,9 +47,17 @@ The report is written in the language selected when the test starts.
    - **Left / Right**: duration (5, 15, 30 or 60 minutes)
    - **L1 / R1**: temperature stop limit
    - **Triangle**: language
+   - **Square**: diagnostics (sensors, start-up log)
    - **X**: start
 3. During the test, **O** stops it. To quit the app, use the PS button.
-4. The final screen shows **PASSED**, **FAILED** or **STOPPED**, the reason, and the report path.
+4. The final screen shows the verdict, the reason, and the report path.
+
+| Verdict | Meaning |
+|---|---|
+| **PASSED** | full duration held, no error, temperature under the limit |
+| **PARTIAL** | no error, but something could not be tested; the screen says what |
+| **FAILED** | wrong result, chip that stopped answering, or temperature at the limit |
+| **STOPPED** | stopped by hand, no error up to that point |
 
 ![Menu](docs/preview-menu.png)
 
@@ -53,36 +65,44 @@ The report is written in the language selected when the test starts.
 
 | Part | Method | Fails if |
 |---|---|---|
-| Processor | 8 threads (7 when the graphics chip is loaded too): integer and floating-point work compared with a reference value | a result differs |
-| Memory | a block written then read back with three patterns (address, complement, pseudo-random) | a word reads back differently |
-| Graphics chip | stacked full-screen translucent planes; their count adapts to stay between 25 and 33 frames/s | the graphics library reports an error |
-| Temperature | read every second, plotted on screen | two readings in a row are above the limit |
+| Processor | one thread per core left to apps (6 or 7): integer and floating-point work compared with a reference value | a result differs |
+| Memory | up to 4 GB written then read back with three patterns (address, complement, pseudo-random) | a word reads back differently |
+| Graphics chip | batches of calculations that fill every compute unit, each result compared with the one the processor finds | a result differs, or the chip gives no answer for 5 seconds |
+| Temperature | read every second, plotted on screen | two readings in a row reach the limit |
 
-The number of graphics layers held is a good point of comparison between two consoles of
-the same model, or before and after a repair.
+The graphics speed (GFLOPS) is a good point of comparison between two consoles of the same
+model, or before and after a repair. The theoretical peak is about 1,840 on fat and Slim,
+4,200 on Pro.
+
+## Reading the temperature
+
+The system can refuse to give the temperature to an ordinary app. In that case Fournaise asks
+GoldHEN for extended rights, through the call documented in its
+[plugin SDK](https://github.com/GoldHEN/GoldHEN_Plugins_SDK), and only uses them to read the
+sensors. Without a reading, the automatic stop does not work (the menu says so) and the
+verdict is **PARTIAL** at best, except for the memory test alone.
 
 ## Files written
 
-- `fournaise/boot.log`: start-up steps. Attach it to an issue if the screen stays black or the menu says "GPU: unavailable".
-- `fournaise/fournaise_<model>_<date>.txt`: one line every 10 seconds (temperature, frames/s, load, errors).
+- `fournaise/boot.log`: start-up steps, also shown on the diagnostics screen. Attach it, or a photo of that screen, to an issue.
+- `fournaise/fournaise_<model>_<date>.txt`: one line every 10 seconds (temperature, graphics speed, errors).
   Each line is flushed to disk right away: if the console powers off by itself, the last line gives the temperature just before.
 
 ## Known limits
 
 - The default limit (85 °C) is a cautious starting point, not a manufacturer value. Calibrate it on a healthy console of the same model.
-- The memory test is partial (1 to 1.5 GB), not the full 8 GB.
-- The graphics load goes through the console's OpenGL ES library and its precompiled shaders. If it cannot start, the app falls back to a basic display: processor and memory only.
-- fat and Slim cannot be told apart in software. Only Pro hardware is detected, with a warning when the package does not match.
-- If the temperature cannot be read, the automatic stop does not work (the menu says so).
+- The memory test covers what the system leaves to an app (up to 4 GB), not the full 8 GB.
+- The graphics load tests the compute units, not the parts that draw pictures or decode video.
+- fat and Slim cannot be told apart in software. Only Pro hardware is detected.
 
 ## Building
 
-Requirements: clang, lld, make, Python 3 with Pillow and numpy, and the
+Requirements: clang, lld, llvm (for `llvm-mc`), make, Python 3 with Pillow and numpy, and the
 [OpenOrbis toolchain](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain) (v0.5.2).
 
 ```sh
 export OO_PS4_TOOLCHAIN=/path/to/OpenOrbis/PS4Toolchain
-make test     # logic tests on a PC
+make test     # tests on a PC, with a simulated graphics chip
 make all3     # builds dist/stresstest-fat.pkg, -slim.pkg and -pro.pkg
 ```
 
@@ -96,16 +116,16 @@ On a recent distribution the toolchain's packaging tool needs OpenSSL 1.1 and
 | `src/app.cpp` | menu, test flow, screens, verdict |
 | `src/lang.cpp` | interface texts (English, French, Spanish) |
 | `src/stress.cpp` | processor and memory loads with checking |
-| `src/gfx.cpp` | rendering and graphics load |
-| `src/swvideo.cpp` | fallback display and boot log |
+| `src/gpu.cpp` | graphics load: calibration, checking, speed |
+| `src/burn.s` | the program run by the graphics chip |
+| `src/gpudrv_ps4.cpp` | hands the batches to the graphics driver |
+| `src/platform_ps4.cpp` | sensors, rights, cores, memory blocks |
+| `src/video_ps4.cpp` | screen output |
 | `src/canvas.cpp` | interface drawing (text, panels, graph) |
-| `src/report.cpp` | report on USB or `/data` |
+| `src/report.cpp`, `src/bootlog.cpp` | report and start-up log |
 | `src/profile.h` | per-model settings |
-| `host/` | PC tests and render preview without a console |
-| `tools/` | generation of the font, the artwork and the reference value |
-
-To replace a picture, drop a `sprite3.bin` file in `assets_override/`
-(format: `FSPR`, width and height as uint32, then premultiplied RGBA pixels).
+| `host/` | PC tests, with a graphics chip that can be made to fail, and the README pictures |
+| `tools/` | generation of the font, the icon, the reference value and the graphics program |
 
 ## Credits
 

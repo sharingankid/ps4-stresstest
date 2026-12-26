@@ -1,83 +1,129 @@
-// PC-side checks of the logic that does not need a console.
+// PC-side checks of everything that does not need a console.
 #include "../src/app.h"
 #include "../src/canvas.h"
-#include "../src/stress.h"
 #include "../src/golden.h"
+#include "../src/gpu.h"
 #include "../src/platform.h"
+#include "../src/profile.h"
+#include "../src/stress.h"
+#include "../src/video.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-extern int g_fake_temp;
-extern int g_fake_lang;
+extern int g_fake_temp, g_fake_temp_error, g_fake_rights, g_rights_asked, g_fake_lang, g_fake_no_blocks;
+extern int g_gpu_missing, g_gpu_refuse, g_gpu_garbage, g_gpu_flip_batch, g_gpu_hang_batch, g_gpu_late_batch, g_gpu_submitted;
+static const char *const kDirs[] = {"build/out_missing/nope", "build", 0};
 static int fails = 0;
 #define CHECK(c, msg) do { if (!(c)) { printf("FAIL: %s\n", msg); fails++; } else printf("ok:   %s\n", msg); } while (0)
+
 static void dump(const char *name) {
     FILE *f = fopen(name, "wb");
     fprintf(f, "P6\n%d %d\n255\n", CANVAS_W, CANVAS_H);
-    for (int i = 0; i < CANVAS_W * CANVAS_H; i++) {     // composite over a dark orange backdrop
+    for (int i = 0; i < CANVAS_W * CANVAS_H; i++) {
         const uint8_t *p = &g_canvas[i * 4];
-        uint8_t bg[3] = {70, 28, 8}, o[3];
+        const uint8_t bg[3] = {28, 14, 10};
+        uint8_t o[3];
         for (int k = 0; k < 3; k++) o[k] = (uint8_t)(p[k] + bg[k] * (255 - p[3]) / 255);
         fwrite(o, 1, 3, f);
     }
     fclose(f);
 }
-static void ticks(AppIn *in, AppOut *out, unsigned btn, int n, unsigned us) {
-    in->pressed = btn; app_tick(in, out); in->pressed = 0;
-    for (int i = 0; i < n; i++) { plat_sleep_us(us); app_tick(in, out); }
+static void fresh(void) {
+    g_fake_temp = 61; g_fake_temp_error = g_fake_rights = g_rights_asked = g_fake_lang = g_fake_no_blocks = 0;
+    g_gpu_missing = g_gpu_refuse = g_gpu_garbage = g_gpu_flip_batch = g_gpu_hang_batch = g_gpu_late_batch = g_gpu_submitted = 0;
 }
+static void boot(void) { gpu_init(); app_init(kDirs); app_tick(0); }
+static void run_until_result(int limit_ms) { for (int i = 0; i < limit_ms / 10 && app_is_running(); i++) { plat_sleep_us(10000); app_tick(0); } }
+// Starts menu entry n (0 full, 1 CPU, 2 GPU, 3 RAM): "5 minutes" lasts 1.5 s here, "15 minutes" 4.5 s.
+static void launch(int n, int longer = 0) {
+    for (int i = 0; i < n; i++) app_tick(BTN_DOWN);
+    if (!longer) app_tick(BTN_LEFT);
+    app_tick(BTN_CROSS);
+}
+
 int main(void) {
-    // --- CPU workloads are deterministic and match the baked reference
+    // --- Workloads
     uint32_t *w = (uint32_t *)malloc(CPU_INT_WORDS * 4);
     CHECK(cpu_int_block(w, CPU_INT_WORDS) == CPU_INT_GOLDEN, "integer workload matches reference");
     double *d = (double *)malloc(3 * CPU_FP_N * CPU_FP_N * 8);
     uint64_t f1 = cpu_fp_block(d), f2 = cpu_fp_block(d);
     CHECK(f1 == f2 && f1 != 0, "floating-point workload is repeatable");
-    cpu_start(4); plat_sleep_us(400000);
-    uint64_t it = cpu_iterations(), er = cpu_errors(); cpu_stop();
-    CHECK(it > 0 && er == 0, "4 CPU threads run with zero errors");
-    // --- RAM patterns: clean buffer passes, a flipped bit is caught
-    size_t words = 1 << 18; uint64_t *buf = (uint64_t *)malloc(words * 8);
-    uint64_t bad = 0; for (int p = 0; p < 3; p++) bad += ram_check_buffer(buf, words, p, 1234, 0);
-    CHECK(bad == 0, "RAM patterns pass on good memory");
-    // simulate a stuck bit: verify phase alone after corrupting written data
-    { uint64_t s = 99; for (size_t i = 0; i < words; i++) buf[i] = (uint64_t)(uintptr_t)&buf[i] ^ s;
-      buf[777] ^= 1ull << 40; uint64_t n = 0;
-      for (size_t i = 0; i < words; i++) if (buf[i] != ((uint64_t)(uintptr_t)&buf[i] ^ s)) n++;
-      CHECK(n == 1, "a single flipped bit is detected by the address pattern"); }
-    ram_start(64); plat_sleep_us(700000);
-    uint64_t mb = ram_tested_mb(); size_t al = ram_allocated_mb(); uint64_t re = ram_errors(); ram_stop();
-    CHECK(al == 64 && mb > 0 && re == 0, "RAM thread allocates 64 MB and verifies without error");
-    // --- App flow
-    const char *dirs[] = {"build/out_missing/nope", "build", 0};
-    AppIn in; AppOut out; memset(&in, 0, sizeof(in)); in.gpu_ok = 1; in.fps = 27; in.gpu_layers = 60;
-    app_init(dirs); ticks(&in, &out, 0, 1, 1100000); dump("build/screen_menu.ppm");
-    ticks(&in, &out, BTN_CROSS, 3, 1100000);
-    CHECK(out.gpu_load == 1, "full test asks the renderer for GPU load");
-    g_fake_temp = 66; ticks(&in, &out, 0, 2, 1100000); dump("build/screen_run.ppm");
-    g_fake_temp = 91; ticks(&in, &out, 0, 3, 1100000);
-    CHECK(out.gpu_load == 0, "over-temperature stops the load");
-    dump("build/screen_fail.ppm");
-    g_fake_temp = 58; ticks(&in, &out, BTN_CROSS, 1, 1100000);
-    ticks(&in, &out, BTN_DOWN, 0, 0); ticks(&in, &out, BTN_CROSS, 2, 1100000);
-    ticks(&in, &out, BTN_CIRCLE, 0, 0); dump("build/screen_abort.ppm");
-    CHECK(out.gpu_load == 0 && cpu_threads_running() == 0, "manual stop ends the CPU threads");
+    size_t words = 1 << 18; uint64_t *buf = (uint64_t *)malloc(words * 8), bad = 0;
+    for (int p = 0; p < 3; p++) bad += ram_check_buffer(buf, words, p, 1234, 0);
+    CHECK(bad == 0, "memory patterns pass on good memory");
+    uint32_t a[64], b[64], c[64];
+    gpu_reference(100, 0, a); gpu_reference(100, 0, b); gpu_reference(100, 1, c);
+    CHECK(!memcmp(a, b, 256) && memcmp(a, c, 256), "GPU reference is repeatable and depends on the seed");
+
+    // --- The bug seen on the console: the timer must be right on the very first image
+    fresh(); boot(); launch(0);
+    printf("      first image after start shows %s\n", app_timer_text());
+    CHECK(!strcmp(app_timer_text(), "00:00"), "timer starts at 00:00");
+    app_tick(BTN_CIRCLE);
+    CHECK(app_last_result() == RES_ABORT && cpu_threads_running() == 0, "stopping by hand ends the test");
+
+    // --- GPU speed: found by calibration, then measured
+    extern double g_gpu_speed;
+    static const double speeds[] = {1700, 3900};
+    for (double speed : speeds) {
+        fresh(); g_gpu_speed = speed; boot(); launch(2, 1); run_until_result(20000);
+        const double measured = gpu_gflops_average();
+        printf("      simulated %.0f GFLOPS, measured %.0f\n", speed, measured);
+        CHECK(app_last_result() == RES_PASS && measured > speed * 0.93 && measured < speed * 1.03, "GPU speed is measured correctly");
+    }
+    g_gpu_speed = 1700;
+
+    // --- Verdicts (durations are shortened in this build)
+    fresh(); boot(); launch(0); run_until_result(20000); dump("build/s_pass.ppm");
+    CHECK(app_last_result() == RES_PASS && gpu_batches() > 0 && ram_tested_mb() > 0, "full test passes when every load ran");
+    fresh(); g_gpu_missing = 1; boot(); launch(0); run_until_result(20000); dump("build/s_partial.ppm");
+    CHECK(app_last_result() == RES_PARTIAL, "full test without GPU is reported as partial, not passed");
+    fresh(); g_gpu_missing = 1; boot(); launch(2);
+    CHECK(!app_is_running(), "GPU test refuses to start without a GPU driver");
+    fresh(); g_gpu_garbage = 1; boot(); launch(0); run_until_result(20000);
+    CHECK(app_last_result() == RES_PARTIAL, "a GPU program that never worked gives partial, not a hardware failure");
+    fresh(); g_gpu_refuse = 1; boot(); launch(2); run_until_result(20000);
+    CHECK(app_last_result() == RES_PARTIAL, "GPU test that cannot start says so");
+    fresh(); g_fake_no_blocks = 1; boot(); launch(3); run_until_result(20000);
+    CHECK(app_last_result() == RES_PARTIAL, "memory test without memory is partial, not passed");
+    fresh(); g_gpu_flip_batch = 40; boot(); launch(2); run_until_result(20000); dump("build/s_gpufail.ppm");
+    CHECK(app_last_result() == RES_FAIL && gpu_errors() == 1, "one wrong bit in one GPU batch is caught");
+    fresh(); g_gpu_flip_batch = 1; boot(); launch(2); run_until_result(20000);
+    CHECK(app_last_result() == RES_FAIL && gpu_errors() == 1, "one wrong bit in the very first batch is caught too");
+    fresh(); g_gpu_late_batch = 40; boot(); launch(2); run_until_result(20000);
+    CHECK(app_last_result() == RES_PASS && gpu_errors() == 0, "a result that arrives late is not called an error");
+    fresh(); g_gpu_hang_batch = 40; boot(); launch(2); run_until_result(20000);
+    CHECK(app_last_result() == RES_FAIL, "a GPU that stops answering just before the end fails the test");
+    fresh(); boot(); launch(1, 1); g_fake_temp = 91; run_until_result(20000);
+    CHECK(app_last_result() == RES_FAIL, "too hot stops the test");
+    fresh(); boot(); launch(1, 1); run_until_result(20000);
+    CHECK(app_last_result() == RES_PASS, "the same test passes when it is not too hot");
+
+    // --- Sensors
+    fresh(); g_fake_temp_error = (int)0x80020001; boot(); app_tick(BTN_SQUARE); dump("build/s_diag.ppm");
+    CHECK(g_rights_asked == 1, "rights are requested when the sensors refuse");
+    fresh(); g_fake_temp_error = (int)0x80020001; boot(); launch(0); run_until_result(20000); dump("build/s_notemp.ppm");
+    CHECK(app_last_result() == RES_PARTIAL, "full test without temperature is partial, not passed");
+    fresh(); g_fake_temp_error = (int)0x80020001; boot(); launch(3); run_until_result(20000);
+    CHECK(app_last_result() == RES_PASS, "memory test alone does not need the temperature");
+    fresh(); g_fake_temp_error = (int)0x80020001; g_fake_rights = 1; boot(); launch(1, 1); g_fake_temp = 91; run_until_result(20000);
+    CHECK(app_last_result() == RES_FAIL, "once rights are granted the automatic stop works");
+    fresh(); boot();
+    CHECK(g_rights_asked == 0, "no rights are requested when the sensors answer");
+
     // --- Every screen in the three languages
     static const char *codes[3] = {"en", "fr", "es"};
     for (int l = 0; l < 3; l++) {
         char name[64];
-        g_fake_lang = l; g_fake_temp = 63;
-        app_init(dirs); ticks(&in, &out, 0, 1, 1100000);
+        fresh(); g_fake_lang = l; boot();
         snprintf(name, sizeof(name), "build/l_%s_menu.ppm", codes[l]); dump(name);
-        ticks(&in, &out, BTN_CROSS, 2, 1100000);
+        launch(0); for (int i = 0; i < 130; i++) { plat_sleep_us(10000); app_tick(0); }
         snprintf(name, sizeof(name), "build/l_%s_run.ppm", codes[l]); dump(name);
-        ticks(&in, &out, BTN_CIRCLE, 0, 0);
+        app_tick(BTN_CIRCLE);
         snprintf(name, sizeof(name), "build/l_%s_result.ppm", codes[l]); dump(name);
-        ticks(&in, &out, BTN_CROSS, 0, 0);
+        app_tick(BTN_CROSS); app_tick(BTN_SQUARE);
+        snprintf(name, sizeof(name), "build/l_%s_diag.ppm", codes[l]); dump(name);
     }
-    g_fake_lang = 0; app_init(dirs);
-    ticks(&in, &out, BTN_TRIANGLE, 0, 0); dump("build/l_cycle1.ppm");
-    CHECK(out.redraw == 1, "Triangle switches the language and redraws");
     printf("%s (%d failure%s)\n", fails ? "TESTS FAILED" : "ALL TESTS PASSED", fails, fails == 1 ? "" : "s");
     return fails != 0;
 }

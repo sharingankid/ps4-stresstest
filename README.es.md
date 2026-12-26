@@ -1,17 +1,21 @@
 [English](README.md) · [Français](README.fr.md) · **Español**
 
-# Fournaise: prueba de estrés para PS4 (fat, Slim, Pro)
+# Fournaise: prueba de carga para PS4 (fat, Slim, Pro)
 
 Homebrew original para comprobar que una PS4 aguanta la carga después de una reparación
-(pasta térmica, ventilador, limpieza). Hace trabajar a la vez el procesador, el chip
-gráfico y la memoria, vigila la temperatura y al final indica si la consola ha aguantado.
+(pasta térmica, ventilador, limpieza). Hace trabajar el procesador, el chip gráfico y la
+memoria a la vez, comprueba cada resultado, vigila la temperatura y dice al final si la
+consola ha aguantado.
 
 ![Pantalla de prueba](docs/preview-test.png)
 
-> **Estado del proyecto: probado en una PS4 Slim.** Los paquetes fat y Pro todavía no se han
-> ejecutado en una consola real. Las imágenes de esta página proceden de un renderizado por
-> software en PC, no de una captura de PS4. Se agradecen los resultados en los otros modelos
-> (issues).
+> **Estado del proyecto: la versión 1.02 aún no está confirmada en una consola.** La versión
+> 1.01 se ejecutó en una PS4 Slim: la interfaz funcionaba, pero la pantalla de prueba se
+> congelaba y la carga gráfica no arrancaba. La 1.02 corrige ambas cosas. Supera sus pruebas en
+> PC y funciona de principio a fin, con cargas reducidas, en el emulador shadPS4. Eso no
+> confirma ni el controlador gráfico de la consola ni sus sensores de temperatura. Las imágenes
+> de esta página están dibujadas en un PC con valores de ejemplo. Los comentarios sobre
+> cualquier modelo son bienvenidos (issues).
 
 ## Descarga
 
@@ -23,11 +27,12 @@ Un paquete por modelo, en [`dist/`](dist):
 | PS4 Slim | `stresstest-slim.pkg` | FRNS00002 |
 | PS4 Pro | `stresstest-pro.pkg` | FRNS00003 |
 
-Los tres comparten el mismo código. Lo que cambia: el identificador, el título, la carga
-gráfica inicial y el tamaño del bloque de memoria probado (1,5 GB en Pro, 1 GB en el resto).
+Los tres comparten el mismo código y se adaptan solos a la consola. Lo que cambia: el
+identificador, el título y el modelo mostrado. Aparece un aviso si un paquete Pro se ejecuta
+en otro modelo, o al revés.
 
-Hace falta una consola capaz de ejecutar homebrew. En una consola con el firmware de
-origen, el paquete no se instala.
+Hace falta una consola capaz de ejecutar homebrew. En una consola con firmware original el
+paquete no se instala. Si hay una versión anterior instalada, bórrala primero.
 
 ## Idiomas
 
@@ -37,52 +42,68 @@ El informe se escribe en el idioma elegido al iniciar la prueba.
 
 ## Uso
 
-1. Conecta una memoria USB (FAT32 o exFAT) para recuperar el informe. Sin ella, se guarda en `/data/fournaise/`.
+1. Conecta una memoria USB (FAT32 o exFAT) para recoger el informe. Sin ella, se escribe en `/data/fournaise/`.
 2. Abre la aplicación y elige:
    - **Arriba / Abajo**: prueba completa, solo procesador, solo chip gráfico, solo memoria
    - **Izquierda / Derecha**: duración (5, 15, 30 o 60 minutos)
-   - **L1 / R1**: límite de temperatura para la parada
+   - **L1 / R1**: límite de parada por temperatura
    - **Triángulo**: idioma
+   - **Cuadrado**: diagnóstico (sensores, registro de arranque)
    - **X**: iniciar
-3. Durante la prueba, **O** la detiene. Para salir de la aplicación, usa el botón PS.
-4. La pantalla final muestra **SUPERADA**, **FALLIDA** o **DETENIDA**, el motivo y la ruta del informe.
+3. Durante la prueba, **O** la detiene. Para salir de la aplicación: botón PS.
+4. La pantalla final muestra el veredicto, el motivo y la ruta del informe.
+
+| Veredicto | Significado |
+|---|---|
+| **SUPERADA** | duración completa aguantada, sin errores, temperatura por debajo del límite |
+| **PARCIAL** | sin errores, pero una parte no se ha podido probar; la pantalla dice cuál |
+| **FALLIDA** | resultado erróneo, chip que deja de responder o temperatura en el límite |
+| **DETENIDA** | detenida a mano, sin errores hasta ese momento |
 
 ![Menú](docs/preview-menu.png)
 
-## Qué se comprueba
+## Qué se prueba
 
 | Parte | Método | Falla si |
 |---|---|---|
-| Procesador | 8 hilos (7 cuando también se carga el chip gráfico): cálculos enteros y de coma flotante comparados con un valor de referencia | un resultado difiere |
-| Memoria | un bloque escrito y releído con tres patrones (dirección, complemento, pseudoaleatorio) | una palabra releída difiere |
-| Chip gráfico | planos translúcidos apilados a pantalla completa; su número se ajusta para mantenerse entre 25 y 33 imágenes/s | la biblioteca gráfica indica un error |
-| Temperatura | lectura cada segundo, con curva en pantalla | dos lecturas seguidas superan el límite |
+| Procesador | un hilo por núcleo disponible para aplicaciones (6 o 7): cálculos enteros y de coma flotante comparados con un valor de referencia | un resultado difiere |
+| Memoria | hasta 4 GB escritos y releídos con tres patrones (dirección, complemento, pseudoaleatorio) | una palabra releída difiere |
+| Chip gráfico | lotes de cálculos que ocupan todas las unidades, cada resultado comparado con el del procesador | un resultado difiere, o el chip no responde durante 5 segundos |
+| Temperatura | lectura cada segundo, curva en pantalla | dos lecturas seguidas alcanzan el límite |
 
-El número de capas gráficas que aguanta es un buen punto de comparación entre dos consolas
-del mismo modelo, o entre el antes y el después de una reparación.
+La velocidad gráfica (GFLOPS) es un buen punto de comparación entre dos consolas del mismo
+modelo, o entre antes y después de una reparación. El máximo teórico es de unos 1840 en fat y
+Slim, 4200 en Pro.
 
-## Archivos generados
+## Lectura de la temperatura
 
-- `fournaise/boot.log`: pasos del arranque. Adjúntalo a una issue si la pantalla se queda en negro o el menú indica «GPU: no disponible».
-- `fournaise/fournaise_<modelo>_<fecha>.txt`: una línea cada 10 segundos (temperatura, imágenes/s, carga, errores).
+El sistema puede negarse a dar la temperatura a una aplicación normal. En ese caso, Fournaise
+pide permisos ampliados a GoldHEN, mediante la llamada documentada en su
+[SDK de plugins](https://github.com/GoldHEN/GoldHEN_Plugins_SDK), y solo los usa para leer los
+sensores. Sin lectura, la parada automática no funciona (el menú lo indica) y el veredicto es
+como mucho **PARCIAL**, salvo en la prueba de memoria sola.
+
+## Archivos escritos
+
+- `fournaise/boot.log`: pasos del arranque, visibles también en la pantalla de diagnóstico. Adjúntalo a una issue, o una foto de esa pantalla.
+- `fournaise/fournaise_<modelo>_<fecha>.txt`: una línea cada 10 segundos (temperatura, velocidad gráfica, errores).
   Cada línea se escribe en el disco al momento: si la consola se apaga sola, la última línea da la temperatura justo antes.
 
 ## Límites conocidos
 
-- El límite por defecto (85 °C) es un punto de partida prudente, no un valor del fabricante. Calíbralo con una consola sana del mismo modelo.
-- La prueba de memoria es parcial (de 1 a 1,5 GB), no los 8 GB completos.
-- La carga gráfica pasa por la biblioteca OpenGL ES de la consola y sus shaders precompilados. Si no arranca, la aplicación cambia a una pantalla de emergencia: solo procesador y memoria.
-- fat y Slim no se distinguen por software. Solo se detecta el hardware Pro, con un aviso si el paquete no corresponde.
-- Si la temperatura no se puede leer, la parada automática no funciona (el menú lo indica).
+- El límite por defecto (85 °C) es un punto de partida prudente, no un valor del fabricante. Hay que calibrarlo con una consola sana del mismo modelo.
+- La prueba de memoria cubre lo que el sistema deja a una aplicación (hasta 4 GB), no los 8 GB.
+- La carga gráfica prueba las unidades de cálculo, no las partes que dibujan imágenes o decodifican vídeo.
+- fat y Slim no se distinguen por software. Solo se detecta el hardware Pro.
 
 ## Compilar
 
-Requisitos: clang, lld, make, Python 3 con Pillow y numpy, y la
+Requisitos: clang, lld, llvm (para `llvm-mc`), make, Python 3 con Pillow y numpy, y la
 [toolchain OpenOrbis](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain) (v0.5.2).
 
 ```sh
 export OO_PS4_TOOLCHAIN=/ruta/a/OpenOrbis/PS4Toolchain
-make test     # pruebas de la lógica en PC
+make test     # pruebas en PC, con un chip gráfico simulado
 make all3     # genera dist/stresstest-fat.pkg, -slim.pkg y -pro.pkg
 ```
 
@@ -95,17 +116,17 @@ OpenSSL 1.1 y `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`.
 |---|---|
 | `src/app.cpp` | menú, desarrollo de la prueba, pantallas, veredicto |
 | `src/lang.cpp` | textos de la interfaz (inglés, francés, español) |
-| `src/stress.cpp` | cargas de procesador y memoria con verificación |
-| `src/gfx.cpp` | renderizado y carga gráfica |
-| `src/swvideo.cpp` | pantalla de emergencia y registro de arranque |
+| `src/stress.cpp` | cargas de procesador y memoria con comprobación |
+| `src/gpu.cpp` | carga gráfica: calibración, comprobación, velocidad |
+| `src/burn.s` | el programa que ejecuta el chip gráfico |
+| `src/gpudrv_ps4.cpp` | entrega los lotes al controlador gráfico |
+| `src/platform_ps4.cpp` | sensores, permisos, núcleos, bloques de memoria |
+| `src/video_ps4.cpp` | salida de pantalla |
 | `src/canvas.cpp` | dibujo de la interfaz (texto, paneles, curva) |
-| `src/report.cpp` | informe en USB o `/data` |
+| `src/report.cpp`, `src/bootlog.cpp` | informe y registro de arranque |
 | `src/profile.h` | ajustes por modelo |
-| `host/` | pruebas en PC y vista previa del renderizado sin consola |
-| `tools/` | generación de la fuente, los gráficos y el valor de referencia |
-
-Para sustituir un gráfico, coloca un archivo `sprite3.bin` en `assets_override/`
-(formato: `FSPR`, anchura y altura en uint32, y después píxeles RGBA premultiplicados).
+| `host/` | pruebas en PC, con un chip gráfico al que se puede hacer fallar, e imágenes del README |
+| `tools/` | generación de la fuente, el icono, el valor de referencia y el programa gráfico |
 
 ## Créditos
 

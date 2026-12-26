@@ -4,14 +4,18 @@
 
 Homebrew original pour vérifier qu'une PS4 tient la charge après une réparation
 (pâte thermique, ventilateur, nettoyage). Il fait travailler le processeur, la puce
-graphique et la mémoire en même temps, surveille la température et dit à la fin si la
-console a tenu.
+graphique et la mémoire en même temps, vérifie chaque résultat, surveille la température
+et dit à la fin si la console a tenu.
 
 ![Écran de test](docs/preview-test.png)
 
-> **État du projet : testé sur une PS4 Slim.** Les paquets fat et Pro n'ont pas encore été
-> lancés sur une vraie console. Les images de cette page viennent d'un rendu logiciel sur PC,
-> pas d'une capture PS4. Les retours sur les autres modèles sont les bienvenus (issues).
+> **État du projet : la version 1.02 n'est pas encore confirmée sur console.** La version 1.01
+> a été lancée sur une PS4 Slim : l'interface marchait, mais l'écran de test se figeait et la
+> charge graphique ne démarrait pas. La 1.02 corrige les deux. Elle passe ses tests sur PC et
+> tourne du début à la fin, avec des charges réduites, dans l'émulateur shadPS4. Cela ne
+> confirme ni le pilote graphique de la console ni ses capteurs de température. Les images de
+> cette page sont dessinées sur PC avec des valeurs d'exemple. Les retours sur tous les modèles
+> sont les bienvenus (issues).
 
 ## Téléchargement
 
@@ -23,11 +27,13 @@ Un paquet par modèle, dans [`dist/`](dist) :
 | PS4 Slim | `stresstest-slim.pkg` | FRNS00002 |
 | PS4 Pro | `stresstest-pro.pkg` | FRNS00003 |
 
-Les trois partagent le même code. Ce qui change : l'identifiant, le titre, la charge
-graphique de départ et la taille du bloc mémoire testé (1,5 Go sur Pro, 1 Go sinon).
+Les trois partagent le même code et s'adaptent seuls à la console. Ce qui change :
+l'identifiant, le titre et le modèle affiché. Un avertissement apparaît si un paquet Pro
+tourne sur un autre modèle, ou l'inverse.
 
 Il faut une console capable de lancer des homebrews. Sur une console en firmware
-d'origine, le paquet ne s'installe pas.
+d'origine, le paquet ne s'installe pas. Si une version plus ancienne est installée,
+supprime-la d'abord.
 
 ## Langues
 
@@ -43,9 +49,17 @@ Le rapport est écrit dans la langue choisie au lancement du test.
    - **Gauche / Droite** : durée (5, 15, 30 ou 60 minutes)
    - **L1 / R1** : seuil d'arrêt en température
    - **Triangle** : langue
+   - **Carré** : diagnostic (capteurs, journal de démarrage)
    - **X** : lancer
 3. Pendant le test, **O** l'arrête. Pour quitter l'appli : bouton PS.
-4. L'écran final affiche **RÉUSSI**, **ÉCHEC** ou **INTERROMPU**, la raison, et le chemin du rapport.
+4. L'écran final affiche le verdict, la raison, et le chemin du rapport.
+
+| Verdict | Signification |
+|---|---|
+| **RÉUSSI** | durée complète tenue, aucune erreur, température sous le seuil |
+| **PARTIEL** | aucune erreur, mais une partie n'a pas pu être testée ; l'écran dit laquelle |
+| **ÉCHEC** | résultat faux, puce qui ne répond plus, ou température au seuil |
+| **INTERROMPU** | arrêté à la main, aucune erreur jusque-là |
 
 ![Menu](docs/preview-menu.png)
 
@@ -53,36 +67,44 @@ Le rapport est écrit dans la langue choisie au lancement du test.
 
 | Partie | Méthode | Échec si |
 |---|---|---|
-| Processeur | 8 fils (7 si la puce graphique est chargée aussi) : calculs entiers et flottants comparés à une valeur de référence | un résultat diffère |
-| Mémoire | bloc écrit puis relu avec trois motifs (adresse, complément, pseudo-aléatoire) | un mot relu diffère |
-| Puce graphique | plans translucides empilés en plein écran ; leur nombre s'ajuste pour rester entre 25 et 33 images/s | la bibliothèque graphique signale une erreur |
-| Température | lecture chaque seconde, courbe à l'écran | deux lectures de suite au-dessus du seuil |
+| Processeur | un fil par cœur laissé aux applis (6 ou 7) : calculs entiers et flottants comparés à une valeur de référence | un résultat diffère |
+| Mémoire | jusqu'à 4 Go écrits puis relus avec trois motifs (adresse, complément, pseudo-aléatoire) | un mot relu diffère |
+| Puce graphique | lots de calculs qui occupent toutes les unités, chaque résultat comparé à celui du processeur | un résultat diffère, ou la puce ne répond plus pendant 5 secondes |
+| Température | lecture chaque seconde, courbe à l'écran | deux lectures de suite atteignent le seuil |
 
-Le nombre de couches graphiques tenu est un bon point de comparaison entre deux consoles
-du même modèle, ou entre avant et après une réparation.
+La vitesse graphique (GFLOPS) est un bon point de comparaison entre deux consoles du même
+modèle, ou entre avant et après une réparation. Le maximum théorique est d'environ 1 840 sur
+fat et Slim, 4 200 sur Pro.
+
+## Lecture de la température
+
+Le système peut refuser de donner la température à une appli ordinaire. Dans ce cas,
+Fournaise demande des droits étendus à GoldHEN, par l'appel documenté dans son
+[SDK de plugins](https://github.com/GoldHEN/GoldHEN_Plugins_SDK), et ne s'en sert que pour
+lire les capteurs. Sans lecture, l'arrêt automatique ne fonctionne pas (c'est affiché au
+menu) et le verdict est au mieux **PARTIEL**, sauf pour le test mémoire seul.
 
 ## Fichiers écrits
 
-- `fournaise/boot.log` : étapes du démarrage. À joindre à une issue si l'écran reste noir ou si le menu affiche « GPU : indisponible ».
-- `fournaise/fournaise_<modèle>_<date>.txt` : une ligne toutes les 10 secondes (température, images/s, charge, erreurs).
+- `fournaise/boot.log` : étapes du démarrage, affichées aussi sur l'écran de diagnostic. À joindre à une issue, ou une photo de cet écran.
+- `fournaise/fournaise_<modèle>_<date>.txt` : une ligne toutes les 10 secondes (température, vitesse graphique, erreurs).
   Chaque ligne est écrite sur le disque tout de suite : si la console se coupe toute seule, la dernière ligne donne la température juste avant.
 
 ## Limites connues
 
 - Le seuil par défaut (85 °C) est un point de départ prudent, pas une valeur constructeur. À étalonner sur une console saine du même modèle.
-- Le test mémoire est partiel (1 à 1,5 Go), pas les 8 Go.
-- La charge graphique passe par la bibliothèque OpenGL ES de la console et ses shaders précompilés. Si elle ne démarre pas, l'appli bascule sur un affichage de secours : processeur et mémoire seulement.
-- fat et Slim ne se distinguent pas par logiciel. Seul le matériel Pro est détecté, avec un avertissement si le paquet ne correspond pas.
-- Si la température est illisible, l'arrêt automatique ne fonctionne pas (c'est affiché au menu).
+- Le test mémoire couvre ce que le système laisse à une appli (jusqu'à 4 Go), pas les 8 Go.
+- La charge graphique teste les unités de calcul, pas les parties qui dessinent les images ou décodent la vidéo.
+- fat et Slim ne se distinguent pas par logiciel. Seul le matériel Pro est détecté.
 
 ## Compiler
 
-Prérequis : clang, lld, make, Python 3 avec Pillow et numpy, et la
+Prérequis : clang, lld, llvm (pour `llvm-mc`), make, Python 3 avec Pillow et numpy, et la
 [toolchain OpenOrbis](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain) (v0.5.2).
 
 ```sh
 export OO_PS4_TOOLCHAIN=/chemin/vers/OpenOrbis/PS4Toolchain
-make test     # tests de la logique sur PC
+make test     # tests sur PC, avec une puce graphique simulée
 make all3     # produit dist/stresstest-fat.pkg, -slim.pkg et -pro.pkg
 ```
 
@@ -96,16 +118,16 @@ et de `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`.
 | `src/app.cpp` | menu, déroulement du test, écrans, verdict |
 | `src/lang.cpp` | textes de l'interface (anglais, français, espagnol) |
 | `src/stress.cpp` | charges processeur et mémoire avec vérification |
-| `src/gfx.cpp` | rendu et charge graphique |
-| `src/swvideo.cpp` | affichage de secours et journal de démarrage |
+| `src/gpu.cpp` | charge graphique : calibrage, vérification, vitesse |
+| `src/burn.s` | le programme exécuté par la puce graphique |
+| `src/gpudrv_ps4.cpp` | confie les lots au pilote graphique |
+| `src/platform_ps4.cpp` | capteurs, droits, cœurs, blocs mémoire |
+| `src/video_ps4.cpp` | sortie écran |
 | `src/canvas.cpp` | dessin de l'interface (texte, panneaux, courbe) |
-| `src/report.cpp` | rapport sur USB ou `/data` |
+| `src/report.cpp`, `src/bootlog.cpp` | rapport et journal de démarrage |
 | `src/profile.h` | réglages par modèle |
-| `host/` | tests sur PC et aperçu du rendu sans console |
-| `tools/` | génération de la police, des visuels et de la valeur de référence |
-
-Pour remplacer un visuel, dépose un fichier `sprite3.bin` dans `assets_override/`
-(format : `FSPR`, largeur et hauteur en uint32, puis pixels RGBA prémultipliés).
+| `host/` | tests sur PC, avec une puce graphique qu'on peut faire échouer, et images du README |
+| `tools/` | génération de la police, de l'icône, de la valeur de référence et du programme graphique |
 
 ## Crédits
 

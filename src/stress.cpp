@@ -61,7 +61,8 @@ static volatile int g_cpu_run = 0;
 static std::atomic<uint64_t> g_cpu_iter{0}, g_cpu_err{0};
 static uint64_t g_fp_ref = 0;
 
-static void *cpu_worker(void *) {
+static void *cpu_worker(void *core) {
+    plat_thread_is_load((int)(intptr_t)core);
     uint32_t *wi = (uint32_t *)malloc(CPU_INT_WORDS * sizeof(uint32_t));
     double *wf = (double *)malloc(3 * CPU_FP_N * CPU_FP_N * sizeof(double));
     if (!wi || !wf) { g_cpu_err++; free(wi); free(wf); return 0; }
@@ -85,7 +86,7 @@ void cpu_start(int threads) {
     free(wf);
     g_cpu_run = 1;
     for (int i = 0; i < threads; i++)
-        if (pthread_create(&g_cpu_thr[g_cpu_n], 0, cpu_worker, 0) == 0) g_cpu_n++;
+        if (pthread_create(&g_cpu_thr[g_cpu_n], 0, cpu_worker, (void *)(intptr_t)i) == 0) g_cpu_n++;
 }
 
 void cpu_stop(void) {
@@ -123,7 +124,7 @@ uint64_t ram_check_buffer(uint64_t *buf, size_t words, int pattern, uint64_t see
 }
 
 #define RAM_CHUNK_MB 32
-#define RAM_MAX_CHUNKS 128
+#define RAM_MAX_CHUNKS 160
 static uint64_t *g_chunks[RAM_MAX_CHUNKS];
 static int g_nchunks = 0;
 static pthread_t g_ram_thr;
@@ -133,11 +134,12 @@ static size_t g_ram_target = 0;
 static std::atomic<uint64_t> g_ram_mb{0}, g_ram_err{0}, g_ram_pass{0};
 static std::atomic<size_t> g_ram_alloc{0};
 
-static void *ram_worker(void *) {
+static void *ram_worker(void *core) {
+    plat_thread_is_load((int)(intptr_t)core);
     const size_t words = (size_t)RAM_CHUNK_MB * 1024 * 1024 / 8;
     while (g_ram_run && g_nchunks < RAM_MAX_CHUNKS &&
            (size_t)(g_nchunks + 1) * RAM_CHUNK_MB <= g_ram_target) {
-        uint64_t *p = (uint64_t *)malloc(words * 8);
+        uint64_t *p = (uint64_t *)plat_block_alloc(words * 8);
         if (!p) break;
         g_chunks[g_nchunks++] = p;
         g_ram_alloc = (size_t)g_nchunks * RAM_CHUNK_MB;
@@ -152,16 +154,16 @@ static void *ram_worker(void *) {
             }
         if (g_ram_run) { g_ram_pass++; seed = seed * 6364136223846793005ull + 1442695040888963407ull; }
     }
-    for (int c = 0; c < g_nchunks; c++) free(g_chunks[c]);
+    for (int c = 0; c < g_nchunks; c++) plat_block_free(g_chunks[c], words * 8);
     g_nchunks = 0;
     return 0;
 }
 
-void ram_start(size_t target_mb) {
+void ram_start(size_t target_mb, int core) {
     if (g_ram_started) return;
     g_ram_mb = 0; g_ram_err = 0; g_ram_pass = 0; g_ram_alloc = 0;
     g_ram_target = target_mb; g_ram_run = 1;
-    if (pthread_create(&g_ram_thr, 0, ram_worker, 0) == 0) g_ram_started = 1;
+    if (pthread_create(&g_ram_thr, 0, ram_worker, (void *)(intptr_t)core) == 0) g_ram_started = 1;
     else g_ram_run = 0;
 }
 void ram_stop(void) {
