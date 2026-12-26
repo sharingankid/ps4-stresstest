@@ -1,6 +1,18 @@
-**English** · [Français](README.fr.md) · [Español](README.es.md)
+<div align="center">
 
-# Fournaise: PS4 stress test (fat, Slim, Pro)
+# 🔥 Fournaise
+
+**PS4 stress test for checking a console after a repair** · fat · Slim · Pro
+
+[**English**](README.md) · [Français](README.fr.md) · [Español](README.es.md)
+
+![PlayStation 4](https://img.shields.io/badge/PlayStation_4-fat_Slim_Pro-003791?style=for-the-badge&logo=playstation&logoColor=white)
+![Tested on PS4 Slim](https://img.shields.io/badge/tested_on-PS4_Slim-2ea44f?style=for-the-badge)
+![GoldHEN](https://img.shields.io/badge/homebrew-GoldHEN-ffb000?style=for-the-badge)
+
+![tech stack](https://skillicons.dev/icons?i=c,cpp,py)
+
+</div>
 
 An original homebrew that checks whether a PS4 holds up under load after a repair
 (thermal paste, fan, cleaning). It loads the processor, the graphics chip and the memory

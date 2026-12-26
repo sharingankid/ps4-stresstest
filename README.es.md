@@ -1,6 +1,18 @@
-[English](README.md) · [Français](README.fr.md) · **Español**
+<div align="center">
 
-# Fournaise: prueba de carga para PS4 (fat, Slim, Pro)
+# 🔥 Fournaise
+
+**Prueba de carga para PS4 para comprobar una consola tras una reparación** · fat · Slim · Pro
+
+[English](README.md) · [Français](README.fr.md) · [**Español**](README.es.md)
+
+![PlayStation 4](https://img.shields.io/badge/PlayStation_4-fat_Slim_Pro-003791?style=for-the-badge&logo=playstation&logoColor=white)
+![Tested on PS4 Slim](https://img.shields.io/badge/tested_on-PS4_Slim-2ea44f?style=for-the-badge)
+![GoldHEN](https://img.shields.io/badge/homebrew-GoldHEN-ffb000?style=for-the-badge)
+
+![tech stack](https://skillicons.dev/icons?i=c,cpp,py)
+
+</div>
 
 Homebrew original para comprobar que una PS4 aguanta la carga después de una reparación
 (pasta térmica, ventilador, limpieza). Hace trabajar el procesador, el chip gráfico y la

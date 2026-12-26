@@ -1,6 +1,18 @@
-[English](README.md) · **Français** · [Español](README.es.md)
+<div align="center">
 
-# Fournaise : stress test PS4 (fat, Slim, Pro)
+# 🔥 Fournaise
+
+**Stress test PS4 pour vérifier une console après une réparation** · fat · Slim · Pro
+
+[English](README.md) · [**Français**](README.fr.md) · [Español](README.es.md)
+
+![PlayStation 4](https://img.shields.io/badge/PlayStation_4-fat_Slim_Pro-003791?style=for-the-badge&logo=playstation&logoColor=white)
+![Tested on PS4 Slim](https://img.shields.io/badge/tested_on-PS4_Slim-2ea44f?style=for-the-badge)
+![GoldHEN](https://img.shields.io/badge/homebrew-GoldHEN-ffb000?style=for-the-badge)
+
+![tech stack](https://skillicons.dev/icons?i=c,cpp,py)
+
+</div>
 
 Homebrew original pour vérifier qu'une PS4 tient la charge après une réparation
 (pâte thermique, ventilateur, nettoyage). Il fait travailler le processeur, la puce
