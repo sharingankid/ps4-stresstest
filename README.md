@@ -9,9 +9,9 @@ held.
 
 ![Test screen](docs/preview-test.png)
 
-> **Project status: never run on a real console.** The code is compiled, packaged, and its
-> logic is tested on a PC. The pictures on this page come from a software render on a PC,
-> not from a PS4 capture. Reports from real hardware are welcome (issues).
+> **Project status: tested on a PS4 Slim.** The fat and Pro packages have not been run on a
+> real console yet. The pictures on this page come from a software render on a PC, not from
+> a PS4 capture. Reports from the other models are welcome (issues).
 
 ## Download
 

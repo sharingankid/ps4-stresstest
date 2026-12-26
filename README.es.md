@@ -8,10 +8,10 @@ gráfico y la memoria, vigila la temperatura y al final indica si la consola ha 
 
 ![Pantalla de prueba](docs/preview-test.png)
 
-> **Estado del proyecto: nunca se ha ejecutado en una consola real.** El código está
-> compilado y empaquetado, y su lógica se ha probado en PC. Las imágenes de esta página
-> proceden de un renderizado por software en PC, no de una captura de PS4. Se agradecen los
-> resultados en hardware real (issues).
+> **Estado del proyecto: probado en una PS4 Slim.** Los paquetes fat y Pro todavía no se han
+> ejecutado en una consola real. Las imágenes de esta página proceden de un renderizado por
+> software en PC, no de una captura de PS4. Se agradecen los resultados en los otros modelos
+> (issues).
 
 ## Descarga
 

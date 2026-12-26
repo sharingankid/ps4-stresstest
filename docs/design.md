@@ -26,4 +26,4 @@ une trace même si la console se coupe.
 (~1 Go), pas un test complet des 8 Go. Les trois .pkg partagent le même code ; seuls
 changent l'identifiant, le titre et la charge de départ.
 
-**État.** Compilé et empaqueté, logique testée sur PC ; pas encore lancé sur console.
+**État.** Testé sur une PS4 Slim ; paquets fat et Pro pas encore lancés sur console.

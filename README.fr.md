@@ -9,9 +9,9 @@ console a tenu.
 
 ![Écran de test](docs/preview-test.png)
 
-> **État du projet : jamais lancé sur une vraie console.** Le code est compilé, empaqueté
-> et sa logique testée sur PC. Les images de cette page viennent d'un rendu logiciel sur PC,
-> pas d'une capture PS4. Les retours sur matériel réel sont les bienvenus (issues).
+> **État du projet : testé sur une PS4 Slim.** Les paquets fat et Pro n'ont pas encore été
+> lancés sur une vraie console. Les images de cette page viennent d'un rendu logiciel sur PC,
+> pas d'une capture PS4. Les retours sur les autres modèles sont les bienvenus (issues).
 
 ## Téléchargement
 
