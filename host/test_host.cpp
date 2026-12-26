@@ -7,33 +7,23 @@
 #include "../src/platform.h"
 #include "../src/profile.h"
 #include "../src/stress.h"
+#include "../src/ui.h"
 #include "../src/video.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-extern int g_fake_temp, g_fake_temp_error, g_fake_direct, g_fake_rights, g_rights_asked, g_fake_lang, g_fake_no_blocks;
+extern int g_fake_temp, g_fake_temp_error, g_fake_direct, g_fake_rights, g_rights_asked, g_fake_no_blocks;
 extern int g_gpu_missing, g_gpu_refuse, g_gpu_garbage, g_gpu_flip_batch, g_gpu_hang_batch, g_gpu_late_batch, g_gpu_submitted;
-static const char *const kDirs[] = {"build/out_missing/nope", "build", 0};
+static const char *const kDirs[] = {"build/out_missing/nope", "build", 0}, *const kSettings[] = {"build/out_missing/nope", "build", 0};
+static const char *const kSkinFile = "build/fournaise/skin.txt";
 static int fails = 0;
 #define CHECK(c, msg) do { if (!(c)) { printf("FAIL: %s\n", msg); fails++; } else printf("ok:   %s\n", msg); } while (0)
 
-static void dump(const char *name) {
-    FILE *f = fopen(name, "wb");
-    fprintf(f, "P6\n%d %d\n255\n", CANVAS_W, CANVAS_H);
-    for (int i = 0; i < CANVAS_W * CANVAS_H; i++) {
-        const uint8_t *p = &g_canvas[i * 4];
-        const uint8_t bg[3] = {28, 14, 10};
-        uint8_t o[3];
-        for (int k = 0; k < 3; k++) o[k] = (uint8_t)(p[k] + bg[k] * (255 - p[3]) / 255);
-        fwrite(o, 1, 3, f);
-    }
-    fclose(f);
-}
 static void fresh(void) {
-    g_fake_temp = 61; g_fake_direct = g_fake_temp_error = g_fake_rights = g_rights_asked = g_fake_lang = g_fake_no_blocks = 0;
+    g_fake_temp = 61; g_fake_direct = g_fake_temp_error = g_fake_rights = g_rights_asked = g_fake_no_blocks = 0;
     g_gpu_missing = g_gpu_refuse = g_gpu_garbage = g_gpu_flip_batch = g_gpu_hang_batch = g_gpu_late_batch = g_gpu_submitted = 0;
 }
-static void boot(void) { gpu_init(); app_init(kDirs); app_tick(0); }
+static void boot(void) { gpu_init(); app_init(kDirs, kSettings); app_tick(0); }
 static void run_until_result(int limit_ms) { for (int i = 0; i < limit_ms / 10 && app_is_running(); i++) { plat_sleep_us(10000); app_tick(0); } }
 // Starts menu entry n (0 full, 1 CPU, 2 GPU, 3 RAM): "5 minutes" lasts 1.5 s here, "15 minutes" 4.5 s.
 static void launch(int n, int longer = 0) {
@@ -82,9 +72,9 @@ int main(void) {
     g_gpu_speed = 1700;
 
     // --- Verdicts (durations are shortened in this build)
-    fresh(); boot(); launch(0); run_until_result(20000); dump("build/s_pass.ppm");
+    fresh(); boot(); launch(0); run_until_result(20000);
     CHECK(app_last_result() == RES_PASS && gpu_batches() > 0 && ram_tested_mb() > 0, "full test passes when every load ran");
-    fresh(); g_gpu_missing = 1; boot(); launch(0); run_until_result(20000); dump("build/s_partial.ppm");
+    fresh(); g_gpu_missing = 1; boot(); launch(0); run_until_result(20000);
     CHECK(app_last_result() == RES_PARTIAL, "full test without GPU is reported as partial, not passed");
     fresh(); g_gpu_missing = 1; boot(); launch(2);
     CHECK(!app_is_running(), "GPU test refuses to start without a GPU driver");
@@ -94,7 +84,7 @@ int main(void) {
     CHECK(app_last_result() == RES_PARTIAL, "GPU test that cannot start says so");
     fresh(); g_fake_no_blocks = 1; boot(); launch(3); run_until_result(20000);
     CHECK(app_last_result() == RES_PARTIAL, "memory test without memory is partial, not passed");
-    fresh(); g_gpu_flip_batch = 40; boot(); launch(2); run_until_result(20000); dump("build/s_gpufail.ppm");
+    fresh(); g_gpu_flip_batch = 40; boot(); launch(2); run_until_result(20000);
     CHECK(app_last_result() == RES_FAIL && gpu_errors() == 1, "one wrong bit in one GPU batch is caught");
     fresh(); g_gpu_flip_batch = 1; boot(); launch(2); run_until_result(20000);
     CHECK(app_last_result() == RES_FAIL && gpu_errors() == 1, "one wrong bit in the very first batch is caught too");
@@ -107,10 +97,41 @@ int main(void) {
     fresh(); boot(); launch(1, 1); run_until_result(20000);
     CHECK(app_last_result() == RES_PASS, "the same test passes when it is not too hot");
 
+    // --- Screen: once a second during a test, so that drawing takes nothing from the loads
+    fresh(); boot(); launch(1, 1);
+    int drawn = 0;
+    for (int i = 0; i < 200; i++) { plat_sleep_us(10000); drawn += app_tick(0) != 0; }
+    printf("      %d images in two seconds of test\n", drawn);
+    CHECK(drawn >= 1 && drawn <= 4, "the screen is redrawn once a second during a test");
+    app_tick(BTN_OPTIONS); app_tick(BTN_CIRCLE);           // the paper skin is the one that moves
+    int moving = 0, still = 0;
+    for (int i = 0; i < 60; i++) { plat_sleep_us(33000); const int r = app_tick(0); moving += r == 2; still = r == 2 ? 0 : still + 1; }
+    CHECK(moving > 3 && moving < 40 && still > 10, "the verdict unrolls, then the screen rests");
+
+    // --- Skins
+    const auto kept = [](const char *name) { char b[16] = ""; if (FILE *f = fopen(kSkinFile, "r")) { if (fscanf(f, "%15s", b) != 1) b[0] = 0; fclose(f); } return !strcmp(b, name); };
+    const auto pixel = [] { return g_canvas[1000 * CANVAS_W + 20] & 0xFFFFFF; };
+    remove(kSkinFile); fresh(); boot();
+    const uint32_t classic = pixel();
+    CHECK(classic == 0x1C0E0A, "the original look is the default");
+    uint32_t seen = classic;
+    int each = 1;
+    for (int k = 1; k < SKIN_COUNT; k++) { app_tick(BTN_OPTIONS); each &= pixel() != seen && kept(ui_skin_file_name(k)); seen = pixel(); }
+    CHECK(each, "Options goes through every skin and keeps each choice");
+    boot();
+    CHECK(pixel() == seen && kept(ui_skin_file_name(SKIN_COUNT - 1)), "the chosen skin is back at the next launch");
+    launch(1, 1); app_tick(BTN_OPTIONS);
+    CHECK(app_is_running() && pixel() == classic && kept("classic"), "the first skin follows the last one, and a test goes on meanwhile");
+    app_tick(BTN_CIRCLE);
+    if (FILE *f = fopen(kSkinFile, "w")) { fputs("something else\n", f); fclose(f); }
+    boot();
+    CHECK(pixel() == classic, "an unknown skin name gives the default one");
+    remove(kSkinFile);
+
     // --- Sensors
-    fresh(); g_fake_temp_error = (int)0x80020001; boot(); app_tick(BTN_SQUARE); dump("build/s_diag.ppm");
+    fresh(); g_fake_temp_error = (int)0x80020001; boot(); app_tick(BTN_SQUARE);
     CHECK(g_rights_asked == 1, "rights are requested when the sensors refuse");
-    fresh(); g_fake_temp_error = (int)0x80020001; boot(); launch(0); run_until_result(20000); dump("build/s_notemp.ppm");
+    fresh(); g_fake_temp_error = (int)0x80020001; boot(); launch(0); run_until_result(20000);
     CHECK(app_last_result() == RES_PARTIAL, "full test without temperature is partial, not passed");
     fresh(); g_fake_temp_error = (int)0x80020001; boot(); launch(3); run_until_result(20000);
     CHECK(app_last_result() == RES_PASS, "memory test alone does not need the temperature");
@@ -121,19 +142,6 @@ int main(void) {
     fresh(); boot();
     CHECK(g_rights_asked == 0, "no rights are requested when the sensors answer");
 
-    // --- Every screen in the three languages
-    static const char *codes[3] = {"en", "fr", "es"};
-    for (int l = 0; l < 3; l++) {
-        char name[64];
-        fresh(); g_fake_lang = l; boot();
-        snprintf(name, sizeof(name), "build/l_%s_menu.ppm", codes[l]); dump(name);
-        launch(0); for (int i = 0; i < 130; i++) { plat_sleep_us(10000); app_tick(0); }
-        snprintf(name, sizeof(name), "build/l_%s_run.ppm", codes[l]); dump(name);
-        app_tick(BTN_CIRCLE);
-        snprintf(name, sizeof(name), "build/l_%s_result.ppm", codes[l]); dump(name);
-        app_tick(BTN_CROSS); app_tick(BTN_SQUARE);
-        snprintf(name, sizeof(name), "build/l_%s_diag.ppm", codes[l]); dump(name);
-    }
     printf("%s (%d failure%s)\n", fails ? "TESTS FAILED" : "ALL TESTS PASSED", fails, fails == 1 ? "" : "s");
     return fails != 0;
 }

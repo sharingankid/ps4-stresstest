@@ -32,7 +32,7 @@ int main(void) {
     g_fake_cores = (int)sysconf(_SC_NPROCESSORS_ONLN) + 2;   // more load threads than cores
     plat_thread_is_control();
     gpu_init();
-    app_init(dirs);
+    app_init(dirs, dirs);
     app_tick(BTN_CROSS);
     for (;;) { s_updates++; app_tick(0); usleep(33000); }
 }

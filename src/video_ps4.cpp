@@ -2,12 +2,13 @@
 // It does not depend on the graphics chip, so it keeps working whatever happens to the load.
 #include "video.h"
 #include "canvas.h"
+#include <emmintrin.h>
 #include <orbis/VideoOut.h>
 #include <orbis/libkernel.h>
 #include <stdint.h>
 
-#define FB_W 1920
-#define FB_H 1080
+#define FB_W CANVAS_W
+#define FB_H CANVAS_H
 
 static int s_video = -1, s_active = 0;
 static int64_t s_frame = 0;
@@ -39,18 +40,11 @@ int video_init(void) {
 
 void video_present(void) {
     if (s_video < 0) return;
-    uint32_t *dst = s_fb[s_active];
-    // 1280x720 canvas enlarged by 1.5 over a dark background; the buffer is 0xAARRGGBB.
-    for (int y = 0; y < FB_H; y++) {
-        const uint8_t *row = &g_canvas[(y * 2 / 3) * CANVAS_W * 4];
-        uint32_t *out = dst + (size_t)y * FB_W;
-        for (int x = 0; x < FB_W; x++) {
-            const uint8_t *p = row + (x * 2 / 3) * 4;
-            unsigned ia = 255 - p[3];
-            unsigned r = p[0] + 28 * ia / 255, g = p[1] + 14 * ia / 255, b = p[2] + 10 * ia / 255;
-            out[x] = 0xFF000000u | (r << 16) | (g << 8) | b;
-        }
-    }
+    // The canvas has the layout of the buffer, whose memory is slow except for long straight writes.
+    __m128i *to = (__m128i *)s_fb[s_active];
+    const __m128i *from = (const __m128i *)g_canvas;
+    for (size_t i = 0; i < (size_t)FB_W * FB_H / 4; i++) _mm_stream_si128(to + i, _mm_load_si128(from + i));
+    _mm_sfence();
     sceVideoOutSubmitFlip(s_video, s_active, ORBIS_VIDEO_OUT_FLIP_VSYNC, ++s_frame);
     OrbisKernelEvent evt;
     int count = 0;

@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Draws the package icon (original artwork): gen_assets.py icon0.png "PS4 SLIM"."""
+import os
 import sys
 import numpy as np
 from PIL import Image
+FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "fonts", "DejaVuSansMono-Bold.ttf")
 N = 512
 y, x = np.mgrid[0:N, 0:N].astype(np.float32)
 u, v = (x - N / 2) / (N / 2), (y - N / 2) / (N / 2)
@@ -26,10 +28,10 @@ for s in (s0, s1, s2):
     icon += s * 0.8
 img = Image.fromarray((np.clip(icon, 0, 1) * 255).astype(np.uint8))
 d = ImageDraw.Draw(img)
-font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", 64)
+font = ImageFont.truetype(FONT, 64)
 label = sys.argv[2] if len(sys.argv) > 2 else ""
 d.text((N / 2, 400), "FOURNAISE", font=font, fill=(255, 240, 225), anchor="mm", stroke_width=4, stroke_fill=(20, 10, 5))
 if label:
-    f2 = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", 44)
+    f2 = ImageFont.truetype(FONT, 44)
     d.text((N / 2, 462), label, font=f2, fill=(255, 150, 40), anchor="mm", stroke_width=3, stroke_fill=(20, 10, 5))
 img.save(sys.argv[1])
