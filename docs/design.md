@@ -1,4 +1,89 @@
-# Fournaise : notes de conception
+<div align="center">
+
+# 🔥 Fournaise · design notes
+
+### 🌍 [🇬🇧 English](#english) · [🇫🇷 Français](#francais) · [🇪🇸 Español](#espanol)
+
+</div>
+
+---
+
+<a id="english"></a>
+<details open>
+<summary><b>🇬🇧 English</b></summary>
+
+**Goal.** Heat up a PS4 (fat, Slim, Pro) that can run homebrew, after a repair (thermal
+paste, fan, cleaning), and tell whether it holds: no compute error, no memory error,
+temperature under a limit, no crash.
+
+**Scope.** Homebrew-enabled consoles only. Three separate .pkg: fat, Slim, Pro.
+
+## Display and graphics load
+
+1. *Software rendering only*: simple and safe, but it does not load the graphics chip, the
+   first source of heat.
+2. *OpenGL ES (Piglet) with the system's precompiled shaders* (versions 1.00 and 1.01): the
+   library did not start on the PS4 Slim that was tried. Dropped.
+3. *Calculations sent straight to the graphics driver* (kept since 1.02). The program run by
+   the chip (`src/burn.s`) is written for it and depends on no system library or shader.
+
+The interface is drawn by the processor, apart from the load: the screen stays readable
+whatever happens to the graphics chip.
+
+**The graphics program.** 5760 groups of 64 lanes; each lane runs 16 chains of
+`x = 1.9 - x*x`, which stay bounded and amplify the slightest error, then derives a checksum.
+Every group must produce the same 64 values, which the processor also computes. A batch lasts
+about 12 ms (length found when the test starts) and two batches are always queued so the chip
+never stalls. Four seeds rotate, to catch a result left over from a previous run. A wrong
+result is read again 5 ms later before being counted: it could have been late rather than
+wrong.
+
+## Threads
+
+The console never takes a core back from a busy thread of the same priority. In 1.01, eight
+compute threads at the display's priority froze the screen. Since 1.02: one load thread per
+core, at the lowest priority; display and graphics load above them. `host/test_sched.cpp`
+replays this rule on a PC and fails without the fix.
+
+## Memory
+
+An application's heap is limited to about 450 MB. The memory test goes through direct memory,
+like games: up to 4 GB, in 32 MB blocks.
+
+## Temperature
+
+Read by `sceKernelGetCpuTemperature` and `sceKernelGetSocSensorTemperature`. The sensor is
+hidden from an ordinary application: at start-up Fournaise first asks GoldHEN for extended
+rights, which moves the application out of the sandbox and makes the sensor reachable, then
+reads the temperature. The loader is recognised by the version it returns, not by an error
+flag (the bug fixed in 1.04). As a last resort the sensor is read directly through
+`/dev/icc_thermal`. The signal raised when the call does not exist is ignored during the
+request.
+
+## Verdict
+
+PASSED requires that everything meant to be tested was. A load that did not start or a
+temperature never read gives PARTIAL. The counters are read once the loads have stopped, so
+an error or a freeze in the last seconds is not missed.
+
+The log is written every 10 s to USB (otherwise /data), to keep a trace even if the console
+powers off. Default limit 85 °C, to be calibrated on a healthy console.
+
+## Status
+
+- 1.01: run on a PS4 Slim, screen frozen during the test, no graphics load, temperature
+  unreadable.
+- 1.02: screen and graphics load fixed, verified on PC and emulator.
+- 1.03: first attempt at reading the temperature.
+- 1.04: temperature reading fixed (GoldHEN rights requested in the right order). Confirmed on
+  a PS4 Slim (firmware 14.02, GoldHEN): full 15 min test with no error, 82 °C max, stable
+  plateau. fat and Pro not run on those models yet.
+
+</details>
+
+<a id="francais"></a>
+<details>
+<summary><b>🇫🇷 Français</b></summary>
 
 **But.** Faire chauffer une PS4 (fat, Slim, Pro) capable de lancer des homebrews après une
 réparation (pâte thermique, ventilateur, nettoyage) et dire si elle tient : pas d'erreur
@@ -42,9 +127,13 @@ directe, comme les jeux : jusqu'à 4 Go, par blocs de 32 Mo.
 
 ## Température
 
-Lue par `sceKernelGetCpuTemperature` et `sceKernelGetSocSensorTemperature`. En cas de refus,
-des droits étendus sont demandés à GoldHEN, une seule fois, au démarrage. Le signal que le
-système envoie quand l'appel n'existe pas est ignoré pendant la demande.
+Lue par `sceKernelGetCpuTemperature` et `sceKernelGetSocSensorTemperature`. Le capteur est
+caché à une application ordinaire : au démarrage, Fournaise demande d'abord des droits
+étendus à GoldHEN, ce qui fait sortir l'application du bac à sable et rend le capteur
+accessible, puis lit la température. Le loader est reconnu par la version qu'il renvoie, pas
+par un drapeau d'erreur (le bug corrigé en 1.04). En dernier recours, le capteur est lu
+directement via `/dev/icc_thermal`. Le signal envoyé quand l'appel n'existe pas est ignoré
+pendant la demande.
 
 ## Verdict
 
@@ -64,3 +153,79 @@ console se coupe. Seuil par défaut 85 °C, à étalonner sur une console saine.
 - 1.04 : lecture de la température corrigée (droits demandés à GoldHEN dans le bon ordre).
   Confirmée sur une PS4 Slim (firmware 14.02, GoldHEN) : test complet de 15 min sans erreur,
   82 °C max, palier stable. fat et Pro pas encore lancés sur ces modèles.
+
+</details>
+
+<a id="espanol"></a>
+<details>
+<summary><b>🇪🇸 Español</b></summary>
+
+**Objetivo.** Calentar una PS4 (fat, Slim, Pro) capaz de ejecutar homebrew, tras una
+reparación (pasta térmica, ventilador, limpieza), y decir si aguanta: sin error de cálculo,
+sin error de memoria, temperatura por debajo de un límite, sin cuelgue.
+
+**Alcance.** Solo consolas con homebrew. Tres .pkg distintos: fat, Slim, Pro.
+
+## Pantalla y carga gráfica
+
+1. *Solo renderizado por software*: simple y seguro, pero no carga el chip gráfico, la
+   primera fuente de calor.
+2. *OpenGL ES (Piglet) con los shaders precompilados del sistema* (versiones 1.00 y 1.01): la
+   biblioteca no arrancaba en la PS4 Slim probada. Descartado.
+3. *Cálculos enviados directamente al controlador gráfico* (mantenido desde la 1.02). El
+   programa que ejecuta el chip (`src/burn.s`) está escrito para él y no depende de ninguna
+   biblioteca ni shader del sistema.
+
+La interfaz la dibuja el procesador, aparte de la carga: la pantalla permanece legible pase
+lo que pase con el chip gráfico.
+
+**El programa gráfico.** 5760 grupos de 64 líneas; cada línea ejecuta 16 cadenas de
+`x = 1.9 - x*x`, que se mantienen acotadas y amplifican el menor error, y luego deriva una
+suma de verificación. Todos los grupos deben producir los mismos 64 valores, que el
+procesador también calcula. Un lote dura unos 12 ms (duración hallada al iniciar la prueba) y
+siempre hay dos lotes en cola para que el chip no se detenga. Rotan cuatro semillas, para
+detectar un resultado sobrante de una vez anterior. Un resultado erróneo se vuelve a leer
+5 ms después antes de contarlo: pudo llegar tarde en vez de estar mal.
+
+## Hilos
+
+La consola nunca le quita un núcleo a un hilo ocupado de la misma prioridad. En la 1.01, ocho
+hilos de cálculo a la prioridad de la pantalla congelaban la imagen. Desde la 1.02: un hilo de
+carga por núcleo, a la prioridad más baja; pantalla y carga gráfica por encima.
+`host/test_sched.cpp` reproduce esta regla en PC y falla sin la corrección.
+
+## Memoria
+
+El montón de una aplicación está limitado a unos 450 MB. La prueba de memoria pasa por la
+memoria directa, como los juegos: hasta 4 GB, en bloques de 32 MB.
+
+## Temperatura
+
+Leída por `sceKernelGetCpuTemperature` y `sceKernelGetSocSensorTemperature`. El sensor está
+oculto para una aplicación normal: al arrancar, Fournaise primero pide permisos ampliados a
+GoldHEN, lo que saca la aplicación del entorno aislado y hace accesible el sensor, y luego lee
+la temperatura. El loader se reconoce por la versión que devuelve, no por una señal de error
+(el fallo corregido en la 1.04). Como último recurso, el sensor se lee directamente mediante
+`/dev/icc_thermal`. La señal que se emite cuando la llamada no existe se ignora durante la
+petición.
+
+## Veredicto
+
+SUPERADA exige que se haya probado todo lo que debía probarse. Una carga que no arrancó o una
+temperatura nunca leída da PARCIAL. Los contadores se leen una vez detenidas las cargas, para
+no perder un error o un bloqueo de los últimos segundos.
+
+El registro se escribe cada 10 s en USB (si no, en /data), para guardar una traza aunque la
+consola se apague. Límite por defecto 85 °C, a calibrar en una consola sana.
+
+## Estado
+
+- 1.01: ejecutada en una PS4 Slim, pantalla congelada durante la prueba, sin carga gráfica,
+  temperatura ilegible.
+- 1.02: pantalla y carga gráfica corregidas, verificadas en PC y emulador.
+- 1.03: primer intento de lectura de la temperatura.
+- 1.04: lectura de la temperatura corregida (permisos pedidos a GoldHEN en el orden correcto).
+  Confirmada en una PS4 Slim (firmware 14.02, GoldHEN): prueba completa de 15 min sin errores,
+  82 °C máx., meseta estable. fat y Pro aún no ejecutadas en esos modelos.
+
+</details>
