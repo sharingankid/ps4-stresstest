@@ -57,6 +57,10 @@ console se coupe. Seuil par défaut 85 °C, à étalonner sur une console saine.
 
 ## État
 
-1.01 lancée sur une PS4 Slim : écran figé pendant le test, pas de charge graphique,
-température illisible. 1.02 : tests sur PC et émulateur seulement, pas encore confirmée sur
-console.
+- 1.01 : lancée sur une PS4 Slim, écran figé pendant le test, pas de charge graphique,
+  température illisible.
+- 1.02 : écran et charge graphique corrigés, vérifiés sur PC et émulateur.
+- 1.03 : première tentative de lecture de la température.
+- 1.04 : lecture de la température corrigée (droits demandés à GoldHEN dans le bon ordre).
+  Confirmée sur une PS4 Slim (firmware 14.02, GoldHEN) : test complet de 15 min sans erreur,
+  82 °C max, palier stable. fat et Pro pas encore lancés sur ces modèles.

@@ -9,12 +9,11 @@ whether the console held.
 
 ![Test screen](docs/preview-test.png)
 
-> **Project status: version 1.02 is not confirmed on a console yet.** Version 1.01 was run on
-> a PS4 Slim: the interface worked, but the test screen froze and the graphics load did not
-> start. Version 1.02 fixes both. It passes its PC tests and runs from start to finish, with
-> reduced loads, in the shadPS4 emulator. That cannot confirm the console's own graphics driver
-> or its temperature sensors. The pictures on this page are drawn on a PC with sample values.
-> Reports from any model are welcome (issues).
+> **Project status: confirmed on a PS4 Slim (firmware 14.02, GoldHEN).** A full 15-minute test
+> passed with no error on the processor, the graphics chip or the memory. The temperature was
+> read through GoldHEN and peaked at 82 °C with a stable plateau. The fat and Pro packages share
+> the same code but have not been run on those models yet. The pictures on this page are drawn
+> on a PC with sample values. Reports from any model are welcome (issues).
 
 ## Download
 

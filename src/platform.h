@@ -9,8 +9,10 @@ void     plat_sleep_us(unsigned us);
 // Temperatures in degrees Celsius. Return 0 on success, otherwise the system's error code.
 int      plat_cpu_temp(int *celsius);
 int      plat_soc_temp(int *celsius);
-// Asks the homebrew loader for the rights the sensors may need. Returns 1 if granted.
-int      plat_request_rights(void);
+int      plat_direct_temp(int *celsius);    // straight from the sensor's device file
+// The system hides that file from ordinary applications.
+int      plat_sensor_visible(void);         // 1 when it can be opened
+int      plat_request_rights(void);         // asks the homebrew loader, 1 if granted
 
 int      plat_is_pro(void);                 // 1 when running in PS4 Pro mode
 int      plat_cpu_freq_mhz(void);           // 0 if unknown

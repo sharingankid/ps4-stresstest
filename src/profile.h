@@ -10,7 +10,7 @@
 #define MODEL_NAME "FAT"
 #define MODEL_EXPECT_PRO 0
 #endif
-#define APP_VERSION "1.02"
+#define APP_VERSION "1.04"
 // Default automatic stop threshold. Conservative starting value, meant to be
 // calibrated on a known-good console of the same model.
 #define DEFAULT_LIMIT_C 85

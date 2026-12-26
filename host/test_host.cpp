@@ -2,6 +2,7 @@
 #include "../src/app.h"
 #include "../src/canvas.h"
 #include "../src/golden.h"
+#include "../src/hen.h"
 #include "../src/gpu.h"
 #include "../src/platform.h"
 #include "../src/profile.h"
@@ -10,7 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-extern int g_fake_temp, g_fake_temp_error, g_fake_rights, g_rights_asked, g_fake_lang, g_fake_no_blocks;
+extern int g_fake_temp, g_fake_temp_error, g_fake_direct, g_fake_rights, g_rights_asked, g_fake_lang, g_fake_no_blocks;
 extern int g_gpu_missing, g_gpu_refuse, g_gpu_garbage, g_gpu_flip_batch, g_gpu_hang_batch, g_gpu_late_batch, g_gpu_submitted;
 static const char *const kDirs[] = {"build/out_missing/nope", "build", 0};
 static int fails = 0;
@@ -29,7 +30,7 @@ static void dump(const char *name) {
     fclose(f);
 }
 static void fresh(void) {
-    g_fake_temp = 61; g_fake_temp_error = g_fake_rights = g_rights_asked = g_fake_lang = g_fake_no_blocks = 0;
+    g_fake_temp = 61; g_fake_direct = g_fake_temp_error = g_fake_rights = g_rights_asked = g_fake_lang = g_fake_no_blocks = 0;
     g_gpu_missing = g_gpu_refuse = g_gpu_garbage = g_gpu_flip_batch = g_gpu_hang_batch = g_gpu_late_batch = g_gpu_submitted = 0;
 }
 static void boot(void) { gpu_init(); app_init(kDirs); app_tick(0); }
@@ -43,6 +44,13 @@ static void launch(int n, int longer = 0) {
 
 int main(void) {
     // --- Workloads
+    // The bug the console hit: the loader answered 256 (version 1.00) but the old code read a
+    // stray carry flag as failure and skipped the rights request.
+    CHECK(hen_interface_present(256) && hen_interface_present(0x100) && hen_interface_present(0x200),
+          "a loader version is recognised as present");
+    CHECK(!hen_interface_present(78) && !hen_interface_present(-38) && !hen_interface_present(0x80020002L),
+          "a system-call error number is not mistaken for a loader");
+
     uint32_t *w = (uint32_t *)malloc(CPU_INT_WORDS * 4);
     CHECK(cpu_int_block(w, CPU_INT_WORDS) == CPU_INT_GOLDEN, "integer workload matches reference");
     double *d = (double *)malloc(3 * CPU_FP_N * CPU_FP_N * 8);
@@ -108,6 +116,8 @@ int main(void) {
     CHECK(app_last_result() == RES_PASS, "memory test alone does not need the temperature");
     fresh(); g_fake_temp_error = (int)0x80020001; g_fake_rights = 1; boot(); launch(1, 1); g_fake_temp = 91; run_until_result(20000);
     CHECK(app_last_result() == RES_FAIL, "once rights are granted the automatic stop works");
+    fresh(); g_fake_temp_error = (int)0x80020001; g_fake_direct = 1; boot(); launch(1, 1); g_fake_temp = 91; run_until_result(20000);
+    CHECK(app_last_result() == RES_FAIL, "the device file takes over when the library refuses");
     fresh(); boot();
     CHECK(g_rights_asked == 0, "no rights are requested when the sensors answer");
 

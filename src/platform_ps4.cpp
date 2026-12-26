@@ -1,11 +1,15 @@
 #include "platform.h"
+#include "hen.h"
 #include "video.h"
 #include <orbis/SystemService.h>
+#include <errno.h>
+#include <fcntl.h>
 #include <orbis/libkernel.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 extern "C" {
 // Exported by libkernel, missing from the toolchain headers.
@@ -21,38 +25,70 @@ uint64_t plat_time_us(void) { return sceKernelGetProcessTime(); }
 void plat_sleep_us(unsigned us) { sceKernelUsleep(us); }
 
 // ---------------------------------------------------------------- sensors
-int plat_cpu_temp(int *c) { *c = 0; return sceKernelGetCpuTemperature(c); }
-int plat_soc_temp(int *c) { *c = 0; return sceKernelGetSocSensorTemperature(0, c); }
+// Some descriptions of these functions give a 64-bit result: leave room for it.
+int plat_cpu_temp(int *c) { int v[2] = {0, 0}; const int rc = sceKernelGetCpuTemperature(v); *c = v[0]; return rc; }
+int plat_soc_temp(int *c) { int v[2] = {0, 0}; const int rc = sceKernelGetSocSensorTemperature(0, v); *c = v[0]; return rc; }
+
+#define SENSOR_FILE "/dev/icc_thermal"
+#define SENSOR_READ 0x40019003ul          // the driver returns one byte, nothing is sent to it
+
+int plat_sensor_visible(void) {
+    const int fd = sceKernelOpen(SENSOR_FILE, O_RDONLY, 0);
+    bootlog("sensor: %s, 0x%x", fd >= 0 ? "visible" : "hidden", fd);
+    if (fd >= 0) sceKernelClose(fd);
+    return fd >= 0;
+}
+
+int plat_direct_temp(int *c) {
+    static int s_fd = -1;
+    *c = 0;
+    if (s_fd < 0) s_fd = sceKernelOpen(SENSOR_FILE, O_RDONLY, 0);
+    if (s_fd < 0) return s_fd;
+    uint8_t answer[16] = {0};
+    const int rc = ioctl(s_fd, SENSOR_READ, answer);
+    *c = answer[0];
+    return rc ? errno : 0;
+}
 
 // GoldHEN offers applications a documented call (its public plugin SDK): one system call with a
 // command number. Command 0 returns the interface version, command 2 lifts the restrictions
 // that ordinary applications run under.
-static long hen_call(long command, void *data, bool *failed) {
+static long hen_call(long command, void *data, int *carry_out) {
     long result;
-    unsigned char carry;
-    // The system recognises its calls by this exact sequence of instructions.
-    __asm__ volatile("movq $500, %%rax\n\tmovq %%rcx, %%r10\n\tsyscall\n\tsetc %1" : "=&a"(result), "=&r"(carry)
-                     : "D"(command), "S"(data), "d"(0L) : "rcx", "r8", "r9", "r10", "r11", "memory", "cc");
-    *failed = carry != 0;
+    int carry;
+    register long r10 __asm__("r10") = 0;              // the call takes no fourth argument
+    __asm__ volatile("syscall" : "=a"(result), "=@ccc"(carry)
+                     : "a"(500L), "D"(command), "S"(data), "d"(0L), "r"(r10)
+                     : "rcx", "r8", "r9", "r11", "memory", "cc");
+    *carry_out = carry;
     return result;
 }
 
 int plat_request_rights(void) {
     // Without GoldHEN the call does not exist, and the system closes an application that tries:
     // that signal is ignored meanwhile. 12 is its number here, signal.h has another system's.
-    const int UNKNOWN_CALL = 12;
+    const int UNKNOWN_CALL = 12;                      // SIGSYS: a console without the call raises it
     struct sigaction ignore, before;
     memset(&ignore, 0, sizeof(ignore));
     ignore.sa_handler = SIG_IGN;
-    if (sigaction(UNKNOWN_CALL, &ignore, &before)) { bootlog("rights: not requested, signal not ignored"); return 0; }
-    bool failed = false;
-    long version = hen_call(0, 0, &failed);
-    sigaction(UNKNOWN_CALL, &before, 0);
-    if (failed || version < 0x100 || version > 0xFFFF) { bootlog("rights: no GoldHEN interface (%ld)", version); return 0; }
-    static uint8_t previous[256];                    // the call saves the former rights here
-    long rc = hen_call(2, previous, &failed);
-    bootlog("rights: GoldHEN interface %lx.%02lx, request %s (%ld)", version >> 8, version & 0xFF, failed || rc ? "refused" : "granted", rc);
-    return !failed && rc == 0;
+    const int masked = sigaction(UNKNOWN_CALL, &ignore, &before) == 0;
+    int carry = 0;
+    const long version = hen_call(0, 0, &carry);
+    if (!hen_interface_present(version)) {
+        if (masked) sigaction(UNKNOWN_CALL, &before, 0);
+        bootlog("rights: no loader interface (value %ld, carry %d)", version, carry);
+        return 0;
+    }
+    // The loader answered. Ask it to lift the restrictions: this raises our rights AND moves us
+    // out of the application sandbox, so the temperature device becomes reachable.
+    static uint8_t previous[256];                     // the call saves the former rights here
+    const int before_uid = (int)getuid();
+    const long rc = hen_call(2, previous, &carry);
+    if (masked) sigaction(UNKNOWN_CALL, &before, 0);
+    const int granted = !carry && rc == 0;
+    bootlog("rights: loader %lx.%02lx, jailbreak %s (rc %ld), user %d to %d", version >> 8, version & 0xFF,
+            granted ? "granted" : "refused", rc, before_uid, (int)getuid());
+    return granted;
 }
 
 // ---------------------------------------------------------------- system

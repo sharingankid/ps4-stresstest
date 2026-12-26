@@ -9,12 +9,11 @@ consola ha aguantado.
 
 ![Pantalla de prueba](docs/preview-test.png)
 
-> **Estado del proyecto: la versión 1.02 aún no está confirmada en una consola.** La versión
-> 1.01 se ejecutó en una PS4 Slim: la interfaz funcionaba, pero la pantalla de prueba se
-> congelaba y la carga gráfica no arrancaba. La 1.02 corrige ambas cosas. Supera sus pruebas en
-> PC y funciona de principio a fin, con cargas reducidas, en el emulador shadPS4. Eso no
-> confirma ni el controlador gráfico de la consola ni sus sensores de temperatura. Las imágenes
-> de esta página están dibujadas en un PC con valores de ejemplo. Los comentarios sobre
+> **Estado del proyecto: confirmado en una PS4 Slim (firmware 14.02, GoldHEN).** Una prueba
+> completa de 15 minutos pasó sin errores en el procesador, el chip gráfico y la memoria. La
+> temperatura se leyó mediante GoldHEN y alcanzó un máximo de 82 °C con una meseta estable. Los
+> paquetes fat y Pro comparten el mismo código pero aún no se han ejecutado en esos modelos. Las
+> imágenes de esta página están dibujadas en un PC con valores de ejemplo. Los comentarios sobre
 > cualquier modelo son bienvenidos (issues).
 
 ## Descarga

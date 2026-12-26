@@ -29,7 +29,7 @@ static struct {
     const char *const *dirs;
     // sensors
     int temp_now, temp_ok;
-    char temp_detail[64];                 // what each sensor answered
+    char temp_detail[96];                 // what each sensor answered
     uint64_t t_last_sample;
     // current test
     Kind kind;
@@ -64,7 +64,9 @@ static int read_temp(void) {
     const int okc = read_sensor(plat_cpu_temp, "CPU", &c), oks = read_sensor(plat_soc_temp, "SoC", &s);
     if (okc && oks) A.temp_now = c > s ? c : s;
     else if (okc || oks) A.temp_now = okc ? c : s;
-    return A.temp_ok = okc || oks;
+    else if (read_sensor(plat_direct_temp, "ICC", &c)) A.temp_now = c;
+    else return A.temp_ok = 0;
+    return A.temp_ok = 1;
 }
 
 void app_init(const char *const *dirs) {
@@ -80,9 +82,12 @@ void app_init(const char *const *dirs) {
     A.is_pro = plat_is_pro();
     A.freq = plat_cpu_freq_mhz();
     A.cores = plat_usable_cores();
-    if (!read_temp()) {
-        bootlog("temperature: refused, %s", A.temp_detail);
-        if (plat_request_rights()) read_temp();
+    // One read first (it logs the per-sensor codes). If it fails, ask the loader to lift the
+    // sandbox restrictions, look at the device again, and read once more.
+    plat_sensor_visible();
+    if (!read_temp() && plat_request_rights()) {
+        plat_sensor_visible();
+        read_temp();
     }
     bootlog("temperature: %s, %s", A.temp_ok ? "ready" : "unreadable", A.temp_detail);
 }

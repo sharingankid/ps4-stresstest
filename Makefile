@@ -1,6 +1,6 @@
 # Fournaise - builds one .pkg per console model: make MODEL=fat|slim|pro  (or: make all3)
 MODEL      ?= fat
-VERSION    := 1.02
+VERSION    := 1.04
 TOOLCHAIN  := $(OO_PS4_TOOLCHAIN)
 BIN        := $(TOOLCHAIN)/bin/linux
 
